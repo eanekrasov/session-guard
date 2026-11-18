@@ -93,7 +93,8 @@ workflow-сессий: стадии, переходы, консент (одоб�
 ревизию. `SessionQueue` сериализует in-process вызовы по root session ID, а
 `WorkflowStore` отвечает за чтение, Zod-валидацию, атомарную запись и архив.
 В V2 один `RuleMatchContextProvider` разделяет контекст rules и workflow
-auto-start; V1 не запускает workflow по новому формату `autoStartTrigger`.
+auto-start; V1 создаёт общий провайдер так же, поэтому новый формат
+`autoStartTrigger` работает в обеих версиях (в V1 условие `tools` не срабатывает).
 
 ### Схема потоков данных
 
