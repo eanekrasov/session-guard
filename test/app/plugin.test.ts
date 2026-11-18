@@ -114,7 +114,9 @@ describe('plugin.ts', () => {
   it('validates catch block exists in source', async () => {
     const pluginSource = readFileSync(join(import.meta.dirname, '../../src/v1/plugin.ts'), 'utf-8');
 
-    expect(pluginSource).toContain('getCurrentStage: hooks.getCurrentStage');
+    expect(pluginSource).toContain('getCurrentStage = hooks.getCurrentStage;');
+    // Разделяемый провайдер правил и автостарта передаётся в оба рантайма.
+    expect(pluginSource).toContain('matchContextProvider');
     expect(pluginSource).toContain('try {');
     expect(pluginSource).toContain('catch (e)');
     expect(pluginSource).toContain('sm-init-error.json');

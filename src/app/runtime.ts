@@ -920,6 +920,7 @@ class SessionGuardRuntime {
 export interface RuntimePaths {
   storeDir?: string;
   profilesDir?: string;
+  matchContextProvider?: RuleMatchContextProvider;
 }
 
 export interface RuntimeContext {
@@ -958,9 +959,9 @@ export function createRuntime(
 ): RuntimeHooks {
   const pluginOptions = Reflect.get(context, 'options');
   const autoStartEnabled =
-    typeof pluginOptions === 'object' &&
-    pluginOptions !== null &&
-    Reflect.get(pluginOptions, 'autoStart') !== false;
+    typeof pluginOptions === 'object' && pluginOptions !== null
+      ? Reflect.get(pluginOptions, 'autoStart') !== false
+      : true;
   const runtimeContext: RuntimeContext =
     'host' in context || 'resolveParent' in context
       ? context
@@ -971,6 +972,9 @@ export function createRuntime(
           }),
           directory: context.directory,
           autoStartEnabled,
+          ...(paths?.matchContextProvider
+            ? { matchContextProvider: paths.matchContextProvider }
+            : {}),
         };
   const runtime = new SessionGuardRuntime(
     {

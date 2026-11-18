@@ -7,6 +7,8 @@ import {
   parsePluginOptions,
   resolveAdditionalRuleDirectories,
 } from '../rules-engine/config/plugin-options.js';
+import { createRuleMatchContextProvider } from '../rules-engine/runtime/match-context-provider.js';
+import { createDebugLog } from '../rules-engine/shared/debug.js';
 
 const SessionGuardPluginV1: PluginV1 = async (ctx: PluginInput): Promise<Hooks> => {
   console.error('[session-guard] plugin v1');
@@ -29,7 +31,21 @@ const SessionGuardPluginV1: PluginV1 = async (ctx: PluginInput): Promise<Hooks> 
   // served the first project's profiles and sessions.
   try {
     const { createRuntime } = await import('../app/runtime.ts');
-    const hooks = createRuntime(ctx, { storeDir: runtime, profilesDir: profiles });
+    // Разделяемый провайдер наблюдений правил и автостарта, создаётся ДО
+    // createRuntime: getCurrentStage резолвится ленивой ссылкой, потому что
+    // сам провайдер должен быть встроен в hooks.
+    let getCurrentStage: ((sessionID: string) => Promise<string | undefined>) | undefined;
+    const matchContextProvider = createRuleMatchContextProvider({
+      projectDirectory: ctx.worktree || ctx.directory,
+      getCurrentStage: (sessionID) => getCurrentStage?.(sessionID) ?? Promise.resolve(undefined),
+      debugLog: createDebugLog(),
+    });
+    const hooks = createRuntime(ctx, {
+      storeDir: runtime,
+      profilesDir: profiles,
+      matchContextProvider,
+    });
+    getCurrentStage = hooks.getCurrentStage;
     const pluginOptions = ctx as PluginInput & { options?: unknown };
     const { additionalRuleDirectories } = parsePluginOptions(
       pluginOptions.options as Readonly<Record<string, unknown>> | undefined
@@ -42,7 +58,10 @@ const SessionGuardPluginV1: PluginV1 = async (ctx: PluginInput): Promise<Hooks> 
       }),
       directory: ctx.worktree || ctx.directory,
       projectDirectory: ctx.directory,
-      getCurrentStage: hooks.getCurrentStage,
+      // Общий провайдер передаётся в rules-runtime: при внешнем провайдере
+      // opts.getCurrentStage игнорируется (create-runtime.ts), поэтому стадж
+      // автостарта идёт через ленивую ссылку, которую провайдер держит сам.
+      matchContextProvider,
       additionalRuleDirectories: resolveAdditionalRuleDirectories(
         additionalRuleDirectories,
         ctx.directory
