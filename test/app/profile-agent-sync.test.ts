@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'bun:test';
-import { mkdtemp, mkdir, writeFile, readFile, rm, rename } from 'node:fs/promises';
+import { mkdtemp, mkdir, writeFile, readFile, rm, rename, stat, utimes } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { existsSync } from 'node:fs';
@@ -156,6 +156,20 @@ describe('syncProfileAgents', () => {
     const content2 = await readFile(targetPath, 'utf-8');
 
     expect(content1).toBe(content2);
+  });
+
+  it('does not rewrite an agent file when its contents are unchanged', async () => {
+    const root = await createFixtureLayout({ agentsContent: { 'code.md': '# Code agent' } });
+
+    await syncProfileAgents('test-profile', root);
+    const targetPath = path.join(root, '.opencode', 'agents', 'test-profile_code.md');
+    const oldTime = new Date('2000-01-01T00:00:00Z');
+    await utimes(targetPath, oldTime, oldTime);
+
+    const outcome = await syncProfileAgents('test-profile', root);
+
+    expect((await stat(targetPath)).mtimeMs).toBe(oldTime.getTime());
+    expect(outcome.synced).toEqual([]);
   });
 
   it('removes stale agent files from target', async () => {

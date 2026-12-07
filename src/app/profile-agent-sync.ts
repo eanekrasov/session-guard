@@ -303,6 +303,7 @@ export async function syncProfileAgents(
       }
 
       const prefixed = isOwned(content) ? content : injectManagedMarker(content);
+      if (existingTarget === prefixed) continue;
 
       await mkdir(path.dirname(targetPath), { recursive: true });
       await writeFile(targetPath, prefixed, 'utf-8');

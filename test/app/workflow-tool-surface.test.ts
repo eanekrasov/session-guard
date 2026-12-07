@@ -44,6 +44,7 @@ describe('WorkflowToolSurface', () => {
 
     expect(Object.keys(surface.createTools())).toEqual([
       'workflow-create',
+      'workflow-continue',
       'workflow-list',
       'workflow-consent',
       'workflow-tasks-set',
@@ -64,6 +65,61 @@ describe('WorkflowToolSurface', () => {
       'grant',
       'decline',
     ]);
+  });
+
+  it('copies a source workflow only when the current session has no state', async () => {
+    const source = { sessionId: 'source', profileId: 'base' } as WorkflowSession;
+    const load = vi.fn(async (id: string) => (id === 'source' ? source : null));
+    const save = vi.fn(async () => {});
+    const ports = createMockPorts();
+    ports.store = { load, save } as unknown as WorkflowStore;
+    const result = await createWorkflowToolSurface(ports)
+      .createTools()
+      ['workflow-continue']!.execute(
+        { sessionId: 'source' },
+        {
+          sessionID: 'current',
+          messageID: 'message-1',
+          agent: 'test',
+          directory: '/project',
+          worktree: '/project',
+          abort: new AbortController().signal,
+          metadata: () => undefined,
+          ask: async () => undefined,
+        }
+      );
+
+    expect(load).toHaveBeenNthCalledWith(1, 'current');
+    expect(load).toHaveBeenNthCalledWith(2, 'source');
+    expect(save).toHaveBeenCalledWith({ ...source, sessionId: 'current' });
+    expect(result).toHaveProperty('output', 'Continued workflow from source in current');
+  });
+
+  it('does not overwrite an existing current workflow', async () => {
+    const existing = { sessionId: 'current' } as WorkflowSession;
+    const load = vi.fn(async () => existing);
+    const save = vi.fn(async () => {});
+    const ports = createMockPorts();
+    ports.store = { load, save } as unknown as WorkflowStore;
+    const result = await createWorkflowToolSurface(ports)
+      .createTools()
+      ['workflow-continue']!.execute(
+        { sessionId: 'source' },
+        {
+          sessionID: 'current',
+          messageID: 'message-1',
+          agent: 'test',
+          directory: '/project',
+          worktree: '/project',
+          abort: new AbortController().signal,
+          metadata: () => undefined,
+          ask: async () => undefined,
+        }
+      );
+
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(save).not.toHaveBeenCalled();
+    expect(result).toHaveProperty('output', 'Session already exists: current');
   });
 
   it('delegates representative callbacks without changing their results', async () => {

@@ -81,6 +81,14 @@ class WorkflowToolSurfaceImpl implements WorkflowToolSurface {
         execute: async (args: { schemaId?: string }, ctx: ToolContext) =>
           this.handleCreateWorkflow(args, ctx),
       }),
+      'workflow-continue': toolFn({
+        description: 'Copy workflow state from another session into the current session',
+        args: {
+          sessionId: z.string().min(1).describe('Session ID to copy workflow state from'),
+        },
+        execute: async (args: { sessionId: string }, ctx: ToolContext) =>
+          this.handleContinueWorkflow(args, ctx),
+      }),
       'workflow-list': toolFn({
         description:
           'List all available workflow profiles (schemas). Returns profilesDir and profile IDs with descriptions.',
@@ -267,6 +275,27 @@ class WorkflowToolSurfaceImpl implements WorkflowToolSurface {
   private async handleWorkflowList(): Promise<ToolResult> {
     const profiles = await listProfiles(this.ports.profilesDir);
     return { output: formatWorkflowList(this.ports.profilesDir, profiles) };
+  }
+
+  private async handleContinueWorkflow(
+    args: { sessionId: string },
+    ctx: { sessionID: string }
+  ): Promise<ToolResult> {
+    if (await this.ports.store.load(ctx.sessionID)) {
+      return { output: `Session already exists: ${ctx.sessionID}` };
+    }
+
+    const source = await this.ports.store.load(args.sessionId);
+    if (!source) {
+      return { output: `No workflow session found: ${args.sessionId}` };
+    }
+
+    const session = { ...source, sessionId: ctx.sessionID };
+    await this.ports.store.save(session);
+    return {
+      output: `Continued workflow from ${args.sessionId} in ${ctx.sessionID}`,
+      metadata: { sessionId: ctx.sessionID, sourceSessionId: args.sessionId },
+    };
   }
 
   private async handleWorkflowConsent(

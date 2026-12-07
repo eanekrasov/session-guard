@@ -56,6 +56,7 @@ describe('workflow tool surface characterization', () => {
 
     expect(Object.keys(registered)).toEqual([
       'workflow-create',
+      'workflow-continue',
       'workflow-list',
       'workflow-consent',
       'workflow-tasks-set',
@@ -80,6 +81,11 @@ describe('workflow tool surface characterization', () => {
       'workflow-create': {
         description: 'Create a new session-guard workflow session',
         argumentNames: ['schemaId'],
+        hasExecuteCallback: true,
+      },
+      'workflow-continue': {
+        description: 'Copy workflow state from another session into the current session',
+        argumentNames: ['sessionId'],
         hasExecuteCallback: true,
       },
       'workflow-list': {
