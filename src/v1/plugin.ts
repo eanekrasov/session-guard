@@ -9,6 +9,7 @@ import {
 } from '../rules-engine/config/plugin-options.js';
 import { createRuleMatchContextProvider } from '../rules-engine/runtime/match-context-provider.js';
 import { createDebugLog } from '../rules-engine/shared/debug.js';
+import { adaptV1ToolOutput } from './tool-output.ts';
 
 const SessionGuardPluginV1: PluginV1 = async (ctx: PluginInput): Promise<Hooks> => {
   console.error('[session-guard] plugin v1');
@@ -67,6 +68,7 @@ const SessionGuardPluginV1: PluginV1 = async (ctx: PluginInput): Promise<Hooks> 
         ctx.directory
       ),
     });
+    adaptV1ToolOutput(hooks);
     const rulesCleanup = await wireV1Rules(rulesRuntime, hooks);
     const runtimeDispose = hooks.dispose;
     hooks.dispose = async () => {

@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import type { Hooks, PluginInput } from '@opencode-ai/plugin';
 
 import { createRuntime } from '../../src/app/runtime.ts';
+import { adaptV1ToolOutput } from '../../src/v1/tool-output.ts';
 import { createSession, WorkflowStore } from '../../src/session/session-store.ts';
 import { createTask } from '../support/task-factory.ts';
 import { setFixtureProfilesDir } from '../support/fixture-profiles.ts';
@@ -227,5 +228,41 @@ describe('a task is judged by the checks the core ran on its own move', () => {
     // И проходит, когда её собственный ход вышел чистым.
     const passing = { ...run, checks: 'passed' as const };
     expect(nextTaskStage(execution, passing, true, evaluate).kind).toBe('move');
+  });
+});
+
+describe('tool output from a V1 host', () => {
+  it('normalizes structured results before runtime logging and handling', async () => {
+    const hooks = createRuntime(pluginInput());
+    adaptV1ToolOutput(hooks);
+    const structured = {
+      title: 'structured tool result',
+      output: { value: 42 },
+      metadata: {},
+    };
+
+    await hooks['tool.execute.after']!(
+      { tool: 'test', sessionID: 'no-workflow-session', callID: 'structured', args: {} },
+      structured as never
+    );
+
+    expect(String((structured as { output: unknown }).output)).toBe('{"value":42}');
+  });
+
+  it('uses textual content from a structured V1 tool result', async () => {
+    const hooks = createRuntime(pluginInput());
+    adaptV1ToolOutput(hooks);
+    const structured = {
+      structured: { value: 42 },
+      content: [{ type: 'text', text: 'tool result text' }],
+    };
+
+    await hooks['tool.execute.after']!(
+      { tool: 'test', sessionID: 'no-workflow-session', callID: 'content', args: {} },
+      structured as never
+    );
+
+    expect('output' in structured ? structured.output : undefined).toBe('tool result text');
+    expect(structured.content).toEqual([{ type: 'text', text: 'tool result text' }]);
   });
 });
